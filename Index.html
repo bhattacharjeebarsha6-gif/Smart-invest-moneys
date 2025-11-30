@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Smart Invest User</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap');
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Hind Siliguri', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: #f0f2f5; display: flex; justify-content: center; min-height: 100vh; }
+        
+        .app-container { width: 100%; max-width: 480px; background: white; height: 100vh; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+        
+        .auth-screen { position: absolute; top:0; left:0; width:100%; height:100%; background:white; z-index:1000; display:flex; flex-direction:column; justify-content:center; padding:30px; }
+        .hidden { display: none !important; }
+        
+        /* Modal Styles */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; display: none; justify-content: center; align-items: center; }
+        .modal-box { background: white; width: 90%; max-width: 400px; padding: 20px; border-radius: 15px; text-align: center; position: relative; animation: popUp 0.3s; }
+        @keyframes popUp { from {transform: scale(0.8); opacity: 0;} to {transform: scale(1); opacity: 1;} }
+        .detail-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; font-size: 15px; }
+
+        /* Main Styles */
+        .header { background: #6c5ce7; padding: 15px 20px; color: white; display: flex; justify-content: space-between; align-items: center; }
+        .content { flex: 1; overflow-y: auto; padding: 15px; padding-bottom: 80px; }
+        .card { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 15px; border: 1px solid #f1f2f6; }
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from {opacity:0; transform:translateY(10px);} to {opacity:1; transform:translateY(0);} }
+
+        input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin: 8px 0; font-size: 16px; outline: none; background: #f9f9f9; }
+        button { width: 100%; padding: 12px; border: none; background: #6c5ce7; color: white; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
+        
+        /* Plan Card */
+        .plan-card { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #ffffff 0%, #f3f0ff 100%); border: 1px solid #e0d4fc; padding: 15px; border-radius: 10px; margin-bottom: 10px; cursor: pointer; transition: 0.2s; }
+        .plan-card:active { transform: scale(0.98); }
+
+        .history-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eee; font-size: 14px; }
+        .status-pending { color: orange; font-weight:bold; }
+        .status-approved { color: green; font-weight:bold; }
+        .status-rejected { color: red; font-weight:bold; }
+
+        /* Referral Box Styles */
+        .ref-box { background: linear-gradient(135deg, #6c5ce7, #a29bfe); color: white; text-align: center; }
+        .ref-locked { background: #bdc3c7; color: #7f8c8d; text-align: center; opacity: 0.8; }
+        .ref-code-display { background: rgba(255,255,255,0.2); padding: 10px; border-radius: 5px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+
+        /* CHAT STYLES */
+        #chat-window { position: absolute; top:0; left:0; width:100%; height:100%; background:white; z-index:1500; display:none; flex-direction:column; }
+        .chat-header { background: #6c5ce7; padding: 15px; color: white; display: flex; align-items: center; gap: 10px; }
+        .chat-body { flex: 1; padding: 15px; overflow-y: auto; background: #f0f2f5; display: flex; flex-direction: column; gap: 10px; }
+        .chat-footer { padding: 10px; background: white; border-top: 1px solid #ddd; display: flex; gap: 10px; }
+        
+        .msg { max-width: 75%; padding: 10px 15px; border-radius: 15px; font-size: 14px; word-wrap: break-word; }
+        .msg.user { align-self: flex-end; background: #6c5ce7; color: white; border-bottom-right-radius: 2px; }
+        .msg.admin { align-self: flex-start; background: #ffffff; color: #333; border: 1px solid #ddd; border-bottom-left-radius: 2px; }
+
+        .nav { position: absolute; bottom: 0; width: 100%; height: 70px; background: white; display: flex; justify-content: space-around; align-items: center; border-top: 1px solid #eee; z-index: 500; }
+        .nav-item { text-align: center; color: #95a5a6; font-size: 11px; width: 100%; padding: 10px; }
+        .nav-item.active { color: #6c5ce7; font-weight: bold; }
+        .nav-item i { font-size: 22px; display: block; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <!-- Login Screen -->
+    <div id="login-screen" class="auth-screen">
+        <h2 style="text-align:center; color:#6c5ce7;">লগিন করুন</h2>
+        <input type="number" id="log-phone" placeholder="মোবাইল নাম্বার">
+        <input type="password" id="log-pass" placeholder="পাসওয়ার্ড">
+        <button onclick="loginUser()">প্রবেশ করুন</button>
+        <p style="text-align:center; margin-top:20px;">একাউন্ট নেই? <a href="#" onclick="showRegister()" style="color:#6c5ce7; font-weight:bold;">রেজিস্টার করুন</a></p>
+    </div>
+
+    <!-- Register Screen -->
+    <div id="register-screen" class="auth-screen hidden">
+        <h2 style="text-align:center; color:#6c5ce7;">একাউন্ট খুলুন</h2>
+        <input type="text" id="reg-name" placeholder="আপনার নাম">
+        <input type="number" id="reg-phone" placeholder="মোবাইল নাম্বার">
+        <input type="email" id="reg-email" placeholder="ইমেইল এড্রেস">
+        <input type="password" id="reg-pass" placeholder="গোপন পাসওয়ার্ড">
+        <input type="number" id="reg-ref" placeholder="রেফার কোড (যদি থাকে)">
+        <button onclick="registerUser()">রেজিস্টার</button>
+        <p style="text-align:center; margin-top:20px;">একাউন্ট আছে? <a href="#" onclick="showLogin()" style="color:#6c5ce7; font-weight:bold;">লগিন করুন</a></p>
+    </div>
+
+    <!-- PLAN DETAILS MODAL -->
+    <div id="plan-modal" class="modal-overlay">
+        <div class="modal-box">
+            <h3 style="color:#6c5ce7; margin-bottom:15px;">প্ল্যান ডিটেইলস</h3>
+            <div class="detail-row"><span>ইনভেস্ট অ্যামাউন্ট:</span><span id="m-price" style="font-weight:bold;">0</span></div>
+            <div class="detail-row"><span>ডেইলি প্রফিট:</span><span id="m-daily" style="font-weight:bold; color:green;">0</span></div>
+            <div class="detail-row"><span>মেয়াদ (Duration):</span><span>৩০ দিন</span></div>
+            
+            <div class="detail-row" style="background:#e8f6ef; padding:8px; border-radius:5px; border:1px solid #2ecc71;">
+                <span>৩০ দিন পর ফেরত:</span>
+                <span style="color:green; font-weight:bold;">২ গুন (Double)</span>
+            </div>
+            <p style="font-size:11px; color:#e74c3c; margin-top:5px;">টাকা ৩০ দিনের জন্য লক থাকবে।</p>
+            
+            <div style="margin-top:20px; display:flex; gap:10px;">
+                <button onclick="closeModal()" style="background:#e74c3c;">Cancel</button>
+                <button onclick="confirmBuy()" style="background:#27ae60;">Confirm Invest</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIVE CHAT SCREEN (NEW) -->
+    <div id="chat-window">
+        <div class="chat-header">
+            <i class="fas fa-arrow-left" onclick="closeChat()" style="font-size: 20px; cursor:pointer;"></i>
+            <h3>অ্যাডমিন সাপোর্ট</h3>
+        </div>
+        <div id="chat-messages" class="chat-body">
+            <!-- Messages will load here -->
+            <p style="text-align:center; color:#aaa; font-size:12px;">আপনার সমস্যা জানান, এডমিন শীঘ্রই উত্তর দেবেন।</p>
+        </div>
+        <div class="chat-footer">
+            <input type="text" id="chat-input" placeholder="মেসেজ লিখুন..." style="margin:0;">
+            <button onclick="sendChatMessage()" style="width: 60px; margin:0;"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="main-app" class="hidden" style="height: 100%; flex-direction: column;">
+        <div class="header">
+            <div><small>ব্যালেন্স</small><h2 id="header-balance">₹ 0</h2></div>
+            <div id="status-badge" style="background: rgba(255,255,255,0.2); padding: 5px 12px; border-radius: 20px; font-size: 11px;">Unverified</div>
+        </div>
+
+        <div class="content">
+            <!-- Home -->
+            <div id="home" class="page active">
+                <div class="card" style="background: #fff8e1; border: 1px solid #ffe082; display: flex; justify-content: space-between; align-items: center;">
+                    <div><h4 style="color: #f39c12; margin:0;">ডেইলি বোনাস</h4><small>প্রতিদিন ১০ টাকা</small></div>
+                    <button onclick="claimBonus()" style="width: auto; background: #f39c12; padding: 5px 15px; color: white; border-radius:20px;">Claim</button>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
+                    <div onclick="navTo('deposit')" class="card" style="text-align: center; background: #e8f6ef; border: 1px solid #2ecc71; color: #27ae60; cursor:pointer;">
+                        <i class="fas fa-plus-circle" style="font-size: 24px;"></i><br>ডিপোজিট
+                    </div>
+                    <div onclick="navTo('withdraw')" class="card" style="text-align: center; background: #ffebee; border: 1px solid #e74c3c; color: #c0392b; cursor:pointer;">
+                        <i class="fas fa-download" style="font-size: 24px;"></i><br>উত্তোলন
+                    </div>
+                </div>
+                <h4>আমার ইনভেস্টমেন্ট</h4>
+                <div id="active-investments"><p style="text-align:center; color:#aaa;">কোনো প্ল্যান কেনা নেই</p></div>
+            </div>
+
+            <!-- Deposit -->
+            <div id="deposit" class="page">
+                <h3>টাকা জমা করুন</h3>
+                <div class="card">
+                    <p style="font-size:13px; color:#555; margin-bottom:10px;">মিনিমাম ডিপোজিট ১০০০ টাকা। ডিপোজিট করলে একাউন্ট ভেরিফাই হবে এবং রেফার অপশন চালু হবে।</p>
+                    <input type="number" id="dep-amount" placeholder="টাকার পরিমাণ">
+                    <button onclick="payNow()" style="background: #27ae60; margin-bottom: 10px;">Pay with UPI</button>
+                    <input type="text" id="dep-utr" placeholder="UTR Number দিন">
+                    <button onclick="submitDeposit()" style="background: #34495e;">Submit</button>
+                </div>
+            </div>
+
+            <!-- Withdraw -->
+            <div id="withdraw" class="page">
+                <h3>টাকা উত্তোলন</h3>
+                <div class="card">
+                    <div style="text-align:center; margin-bottom:10px; border-bottom:1px solid #eee;">
+                        <small>বর্তমান ব্যালেন্স</small>
+                        <h1 id="with-bal" style="color:#e74c3c;">₹ 0</h1>
+                    </div>
+                    <label style="font-size:12px; font-weight:bold;">টাকার পরিমাণ</label>
+                    <input type="number" id="with-amount" placeholder="Minimum ₹100">
+                    <label style="font-size:12px; font-weight:bold;">আপনার UPI ID</label>
+                    <input type="text" id="with-upi" placeholder="example@upi">
+                    <button onclick="submitWithdraw()" style="background: #e74c3c; margin-top:10px;">
+                        <i class="fas fa-paper-plane"></i> রিকোয়েস্ট পাঠান
+                    </button>
+                </div>
+                <h4>হিস্টোরি</h4>
+                <div class="card" id="withdraw-history">
+                    <p style="text-align:center; color:#aaa;">লোড হচ্ছে...</p>
+                </div>
+            </div>
+
+            <!-- Invest -->
+            <div id="invest" class="page">
+                <h3 style="margin-bottom:10px;">ভিআইপি প্ল্যানস</h3>
+                <div id="plans-container"></div>
+            </div>
+
+            <!-- Profile (UPDATED) -->
+            <div id="profile" class="page">
+                <div class="card" style="text-align: center;">
+                    <i class="fas fa-user-circle" style="font-size: 60px; color: #ddd;"></i>
+                    <h3 id="profile-name" style="margin-top: 10px;">User</h3>
+                    <p id="profile-phone">...</p>
+                    <button onclick="location.reload()" style="background: #636e72; margin-top: 10px; width:auto; padding:5px 20px;">লগ আউট</button>
+                </div>
+                
+                <!-- NEW SUPPORT SYSTEM (CHAT) -->
+                <div class="card">
+                    <h4 style="margin-bottom:10px; color:#2d3436;">হেল্পলাইন & সাপোর্ট</h4>
+                    <p style="font-size:12px; color:#7f8c8d; margin-bottom:10px;">সরাসরি অ্যাডমিনের সাথে চ্যাট করুন।</p>
+                    <button onclick="openChat()" style="background: #6c5ce7; width: 100%;">
+                        <i class="fas fa-comments"></i> লাইভ চ্যাট (Admin Chat)
+                    </button>
+                </div>
+
+                <!-- REFERRAL SECTION (LOCKED) -->
+                <div id="ref-locked-view" class="card ref-locked">
+                    <i class="fas fa-lock" style="font-size:30px; margin-bottom:10px;"></i>
+                    <h3>রেফার অপশন বন্ধ আছে</h3>
+                    <p style="font-size:13px; margin-top:5px;">রেফার ইনকাম চালু করার জন্য আপনাকে প্রথমে ডিপোজিট করতে হবে।</p>
+                </div>
+
+                <!-- REFERRAL SECTION (UNLOCKED) -->
+                <div id="ref-unlocked-view" class="card ref-box hidden">
+                    <h3>📢 রেফার করুন, আয় করুন</h3>
+                    <p style="font-size:13px; margin-top:5px; opacity:0.9;">আপনার বন্ধু ১০০০ টাকা ডিপোজিট করলে আপনি সাথে সাথে <b>২০০ টাকা</b> বোনাস পাবেন!</p>
+                    <div class="ref-code-display" onclick="copyRef()">
+                        <span id="my-ref-code" style="font-weight:bold;">Loading...</span>
+                        <i class="fas fa-copy"></i>
+                    </div>
+                    <small style="display:block; margin-top:5px;">কপি করতে ক্লিক করুন</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav">
+            <div class="nav-item active" onclick="navTo('home', this)"><i class="fas fa-home"></i>Home</div>
+            <div class="nav-item" onclick="navTo('deposit', this)"><i class="fas fa-wallet"></i>Wallet</div>
+            <div class="nav-item" onclick="navTo('invest', this)"><i class="fas fa-chart-line"></i>Invest</div>
+            <div class="nav-item" onclick="navTo('profile', this)"><i class="fas fa-user"></i>Profile</div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue, update, push, get, runTransaction } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyC_7lvHpyLYGCd0EO9YsyM_4U-GnACA3pg",
+      authDomain: "smart-invest-money.firebaseapp.com",
+      databaseURL: "https://smart-invest-money-default-rtdb.firebaseio.com",
+      projectId: "smart-invest-money",
+      storageBucket: "smart-invest-money.firebasestorage.app",
+      messagingSenderId: "706922742654",
+      appId: "1:706922742654:web:90d1987ceeca88a16de92f",
+      measurementId: "G-3H816FZ73F"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    let currentUser = null;
+    let userData = {};
+    let selectedPlan = null;
+    let chatListener = null;
+
+    window.showRegister = () => { document.getElementById('login-screen').classList.add('hidden'); document.getElementById('register-screen').classList.remove('hidden'); }
+    window.showLogin = () => { document.getElementById('register-screen').classList.add('hidden'); document.getElementById('login-screen').classList.remove('hidden'); }
+
+    window.registerUser = async function() {
+        const name = document.getElementById('reg-name').value;
+        const phone = document.getElementById('reg-phone').value;
+        const email = document.getElementById('reg-email').value;
+        const pass = document.getElementById('reg-pass').value;
+        const refCode = document.getElementById('reg-ref').value;
+
+        if(!name || !phone || !pass) return alert("সব তথ্য দিন");
+        
+        let referrer = "";
+        if(refCode) {
+            const refSnap = await get(ref(db, 'users/' + refCode));
+            if(refSnap.exists()) { referrer = refCode; } 
+            else { return alert("ভুল রেফার কোড!"); }
+        }
+
+        await set(ref(db, 'users/' + phone), { 
+            name, phone, email, password: pass, balance: 0, 
+            hasDeposited: false, referrer: referrer, referralBonusPaid: false 
+        });
+        
+        alert("রেজিস্ট্রেশন সফল!"); showLogin();
+    }
+
+    window.loginUser = async function() {
+        const phone = document.getElementById('log-phone').value;
+        const pass = document.getElementById('log-pass').value;
+        const snap = await get(ref(db, 'users/' + phone));
+        
+        if(snap.exists() && snap.val().password == pass) {
+            currentUser = phone;
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            document.getElementById('main-app').style.display = 'flex';
+            startLiveUpdates(phone);
+            renderPlans();
+        } else { alert("ভুল তথ্য!"); }
+    }
+
+    function startLiveUpdates(phone) {
+        onValue(ref(db, 'users/' + phone), (snap) => {
+            userData = snap.val();
+            document.getElementById('header-balance').innerText = "₹ " + userData.balance;
+            document.getElementById('with-bal').innerText = "₹ " + userData.balance;
+            document.getElementById('profile-name').innerText = userData.name;
+            document.getElementById('profile-phone').innerText = userData.phone;
+            document.getElementById('my-ref-code').innerText = userData.phone; 
+
+            if(userData.hasDeposited) {
+                document.getElementById('status-badge').innerText = "Verified";
+                document.getElementById('status-badge').style.background = "#2ecc71";
+                document.getElementById('ref-locked-view').classList.add('hidden');
+                document.getElementById('ref-unlocked-view').classList.remove('hidden');
+
+                if(userData.referrer && userData.referralBonusPaid === false) {
+                    processReferralReward(userData.referrer, phone);
+                }
+            } else {
+                document.getElementById('ref-locked-view').classList.remove('hidden');
+                document.getElementById('ref-unlocked-view').classList.add('hidden');
+            }
+            loadInvestments(userData.investments);
+        });
+
+        onValue(ref(db, 'withdrawals'), (snap) => {
+            const list = document.getElementById('withdraw-history');
+            list.innerHTML = "";
+            if(snap.exists()){
+                snap.forEach(child => {
+                    const d = child.val();
+                    if(d.user === currentUser) {
+                        let statusClass = d.status === 'pending' ? 'status-pending' : (d.status === 'approved' ? 'status-approved' : 'status-rejected');
+                        list.innerHTML += `<div class="history-item"><div><b>₹${d.amount}</b><br><small>To: ${d.upi}</small></div><div class="${statusClass}">${d.status}</div></div>`;
+                    }
+                });
+            } else { list.innerHTML = "<p style='text-align:center;'>লেনদেন নেই</p>"; }
+        });
+    }
+
+    // --- CHAT FUNCTIONS ---
+    window.openChat = () => {
+        document.getElementById('chat-window').style.display = 'flex';
+        loadChatMessages();
+    }
+    window.closeChat = () => {
+        document.getElementById('chat-window').style.display = 'none';
+    }
+    window.sendChatMessage = () => {
+        const input = document.getElementById('chat-input');
+        const msg = input.value;
+        if(!msg) return;
+        
+        push(ref(db, 'support_chats/' + currentUser), {
+            text: msg,
+            sender: 'user',
+            time: Date.now()
+        });
+        input.value = "";
+    }
+    function loadChatMessages() {
+        const msgBox = document.getElementById('chat-messages');
+        onValue(ref(db, 'support_chats/' + currentUser), (snap) => {
+            msgBox.innerHTML = "";
+            if(snap.exists()){
+                snap.forEach(child => {
+                    const m = child.val();
+                    const cls = m.sender === 'user' ? 'user' : 'admin';
+                    msgBox.innerHTML += `<div class="msg ${cls}">${m.text}</div>`;
+                });
+                msgBox.scrollTop = msgBox.scrollHeight;
+            } else {
+                msgBox.innerHTML = "<p style='text-align:center; color:#aaa; font-size:12px; margin-top:20px;'>হ্যালো! কিভাবে সাহায্য করতে পারি?</p>";
+            }
+        });
+    }
+
+    async function processReferralReward(referrerPhone, newUserId) {
+        await update(ref(db, 'users/' + newUserId), { referralBonusPaid: true });
+        const referrerRef = ref(db, 'users/' + referrerPhone + '/balance');
+        runTransaction(referrerRef, (currentBalance) => { return (currentBalance || 0) + 200; });
+    }
+
+    window.copyRef = () => {
+        navigator.clipboard.writeText(document.getElementById('my-ref-code').innerText);
+        alert("কপি হয়েছে!");
+    }
+
+    // --- PLANS & INVESTMENT LOGIC ---
+    const plans = [
+        { id:1, price: 1000, daily: 50, desc: "Basic Plan" },
+        { id:2, price: 2000, daily: 110, desc: "Standard Plan" },
+        { id:3, price: 5000, daily: 300, desc: "Silver Plan" },
+        { id:4, price: 10000, daily: 650, desc: "Gold Plan" },
+        { id:5, price: 25000, daily: 1700, desc: "Platinum Plan" },
+        { id:6, price: 50000, daily: 3500, desc: "Diamond Plan" },
+        { id:7, price: 100000, daily: 7500, desc: "Partner Plan" }
+    ];
+
+    window.renderPlans = () => {
+        const c = document.getElementById('plans-container');
+        c.innerHTML = "";
+        plans.forEach(p => {
+            c.innerHTML += `
+            <div class="plan-card" onclick="openPlanDetails(${p.id})">
+                <div>
+                    <h4 style="color:#6c5ce7;">${p.desc}</h4>
+                    <h2 style="color:#2d3436;">₹${p.price}</h2>
+                    <small style="color:#aaa;">৩০ দিনের জন্য</small>
+                </div>
+                <div style="text-align:right;">
+                    <p style="color:green; font-weight:bold;">+₹${p.daily}/Day</p>
+                    <button style="padding:5px 15px; margin-top:5px; font-size:12px;">Details</button>
+                </div>
+            </div>`;
+        });
+    }
+
+    window.openPlanDetails = (id) => {
+        const plan = plans.find(p => p.id === id);
+        selectedPlan = plan;
+        document.getElementById('m-price').innerText = "₹" + plan.price;
+        document.getElementById('m-daily').innerText = "₹" + plan.daily;
+        document.getElementById('plan-modal').style.display = 'flex';
+    }
+
+    window.closeModal = () => { document.getElementById('plan-modal').style.display = 'none'; selectedPlan = null; }
+
+    window.confirmBuy = () => {
+        if(!selectedPlan) return;
+        if(userData.balance < selectedPlan.price) {
+            alert("আপনার ব্যালেন্স পর্যাপ্ত নেই। দয়া করে ডিপোজিট করুন।");
+            return;
+        }
+        const newBal = userData.balance - selectedPlan.price;
+        const expiryDate = new Date();
+        expiryDate.setDate(expiryDate.getDate() + 30);
+
+        update(ref(db, 'users/'+currentUser), { balance: newBal });
+        
+        push(ref(db, 'users/'+currentUser+'/investments'), {
+            planName: selectedPlan.desc,
+            amount: selectedPlan.price,
+            dailyProfit: selectedPlan.daily,
+            lastClaim: '',
+            purchaseDate: new Date().toDateString(),
+            expiryDate: expiryDate.toISOString(),
+            principalReturned: false
+        });
+        alert("প্ল্যান কেনা সফল হয়েছে! ৩০ দিন পর আপনি দ্বিগুণ টাকা (Double) ফেরত পাবেন।");
+        closeModal();
+        navTo('home');
+    }
+
+    window.claimBonus = () => {
+        if(!userData.hasDeposited) {
+            alert("দুঃখিত! ডেইলি বোনাস পাওয়ার জন্য আপনাকে অন্তত একবার ডিপোজিট করে একাউন্ট ভেরিফাই করতে হবে।");
+            return;
+        }
+        const t = new Date().toDateString();
+        if(userData.lastBonus === t) return alert("আজকের বোনাস নেওয়া হয়েছে। কাল আবার চেষ্টা করুন।");
+        update(ref(db, 'users/'+currentUser), { balance: userData.balance + 10, lastBonus: t });
+        alert("১০ টাকা বোনাস যোগ হয়েছে!");
+    }
+
+    window.claimProfit = (key, daily) => {
+        if(!userData.hasDeposited) {
+            alert("দুঃখিত! লাভ ক্লেইম করার জন্য আপনাকে অন্তত একবার ডিপোজিট করতে হবে।");
+            return;
+        }
+        const today = new Date().toDateString();
+        update(ref(db, 'users/'+currentUser+'/investments/'+key), { lastClaim: today });
+        update(ref(db, 'users/'+currentUser), { balance: userData.balance + daily });
+        alert("আজকের লাভ যোগ হয়েছে!");
+    }
+
+    function loadInvestments(d) {
+        const div = document.getElementById('active-investments'); 
+        div.innerHTML = "";
+        if(!d) { div.innerHTML = "<p style='text-align:center; color:#aaa;'>খালি</p>"; return; }
+        
+        const today = new Date().toDateString();
+        const now = new Date();
+
+        Object.keys(d).forEach(k => {
+            const i = d[k];
+            const isClaimedToday = i.lastClaim === today;
+            const expiry = new Date(i.expiryDate);
+            const isExpired = now >= expiry;
+
+            if (isExpired && i.principalReturned === false) {
+                const doubleReturn = i.amount * 2;
+                update(ref(db, 'users/'+currentUser+'/investments/'+k), { principalReturned: true });
+                update(ref(db, 'users/'+currentUser), { balance: userData.balance + doubleReturn });
+                alert("আপনার প্ল্যানের মেয়াদ শেষ! দ্বিগুণ টাকা (₹"+doubleReturn+") ব্যালেন্সে যুক্ত হয়েছে!");
+            }
+
+            let statusHTML = "";
+            if(isExpired) {
+                statusHTML = `<span style="color:#e74c3c; font-weight:bold;">মেয়াদ শেষ (Unlocked)</span>`;
+            } else {
+                statusHTML = `<span style="color:#f39c12; font-weight:bold;">Locked (Active)</span>`;
+            }
+
+            div.innerHTML += `
+            <div class="card" style="border-left:5px solid ${isExpired ? '#e74c3c' : '#6c5ce7'};">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <b>${i.planName || 'Investment'}</b><br>
+                        <small>Invest: ₹${i.amount}</small><br>
+                        <small style="font-size:10px;">Status: ${statusHTML}</small>
+                    </div>
+                    <div style="text-align:right;">
+                        <span style="color:green; font-weight:bold;">+₹${i.dailyProfit}</span><br>
+                        ${!isExpired ? `
+                        <button onclick="claimProfit('${k}', ${i.dailyProfit})" 
+                            style="padding:5px 10px; font-size:11px; width:auto; margin-top:5px; background:${isClaimedToday ? '#95a5a6' : '#f39c12'}" 
+                            ${isClaimedToday ? 'disabled' : ''}>
+                            ${isClaimedToday ? 'Claimed' : 'Claim Profit'}
+                        </button>` : ''}
+                    </div>
+                </div>
+            </div>`;
+        });
+        window.claimProfit = claimProfit;
+    }
+
+    // UPDATED PAYNOW FUNCTION
+    window.payNow = () => {
+        const amt = document.getElementById('dep-amount').value;
+        const upiId = "shitulofficial@ybl";
+        if(amt) window.location.href = `upi://pay?pa=${upiId}&pn=SmartInvest&am=${amt}&cu=INR`;
+        else alert("টাকার পরিমাণ দিন");
+    }
+
+    window.submitDeposit = () => {
+        const amt = parseInt(document.getElementById('dep-amount').value);
+        const utr = document.getElementById('dep-utr').value;
+        if(!amt || !utr) return alert("তথ্য দিন");
+        push(ref(db, 'deposits'), { user: currentUser, amount: amt, utr: utr, status: 'pending' });
+        alert("রিকোয়েস্ট পাঠানো হয়েছে!"); navTo('home');
+    }
+
+    window.submitWithdraw = () => {
+        const amt = parseInt(document.getElementById('with-amount').value);
+        const upi = document.getElementById('with-upi').value;
+        if(!amt || !upi) return alert("সব তথ্য পূরণ করুন");
+        if(amt < 100) return alert("মিনিমাম ১০০ টাকা");
+        if(amt > userData.balance) return alert("ব্যালেন্স নেই");
+        update(ref(db, 'users/' + currentUser), { balance: userData.balance - amt });
+        push(ref(db, 'withdrawals'), { user: currentUser, amount: amt, upi: upi, status: 'pending' });
+        alert("সফল! এডমিন চেক করবে।");
+        document.getElementById('with-amount').value = "";
+    }
+
+    window.navTo = (id, elm) => {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        if(elm) elm.classList.add('active');
+    }
+</script>
+</body>
+</html>
